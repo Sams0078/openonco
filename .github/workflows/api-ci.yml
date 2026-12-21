@@ -47,12 +47,13 @@ jobs:
         run: uv python install 3.12
 
       # uv.lock pins torch/torchvision to the cu128 index (kept for local GPU use). On Linux that pulls
-      # multi-GB CUDA wheels (torch + nvidia-* + triton) that M1 tests never import (torch is imported
-      # lazily). Skip exactly those packages; every other dependency stays pinned by uv.lock (--frozen).
+      # multi-GB CUDA wheels (torch + nvidia-* + triton) plus torch's sole `setuptools<82` pin
+      # (`setuptools==81.0.0`), which M1/M2 tests never import (torch is imported lazily). Skip
+      # exactly those packages; every other dependency stays pinned by uv.lock (--frozen) and audited.
       - name: Sync dependencies (CPU runner, without CUDA wheels)
         shell: bash
         run: |
-          SKIP=$(grep -oE '^name = "(torch|torchvision|triton|nvidia-[^"]+|cuda-[^"]+)"' uv.lock \
+          SKIP=$(grep -oE '^name = "(torch|torchvision|triton|setuptools|nvidia-[^"]+|cuda-[^"]+)"' uv.lock \
             | sed -E 's/^name = "(.*)"$/--no-install-package \1/' | sort -u | tr '\n' ' ')
           uv sync --frozen --extra research --extra dev $SKIP
 
