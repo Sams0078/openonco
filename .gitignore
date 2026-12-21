@@ -1,0 +1,47 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+
+# Node / Next.js (keep lockfiles tracked)
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets & environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Datasets & model binaries
+data/*
+!data/README.md
+models/artifacts/*
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.joblib
+*.h5
+*.ckpt
+*.parquet
+*.csv
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE / OS / logs
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
