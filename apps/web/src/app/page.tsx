@@ -28,7 +28,16 @@ const MILESTONES: { item: string; milestone: string; status: string }[] = [
     milestone: "M2/M3",
     status: "Planned",
   },
-  { item: "UI integration, run history, Docker packaging", milestone: "M4", status: "Planned" },
+  {
+    item: "Analysis run history API (/runs) + interactive /history workspace",
+    milestone: "M4",
+    status: "Implemented",
+  },
+  {
+    item: "Dockerfiles & Docker Compose local release packaging",
+    milestone: "M4",
+    status: "Planned",
+  },
 ];
 
 export default function OverviewPage() {

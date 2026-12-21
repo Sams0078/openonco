@@ -209,3 +209,106 @@ export interface ImagingAnalyzeResponse extends ApiEnvelope {
   warnings: string[];
   limitations: string[];
 }
+
+// -- M4: Persisted Analysis Run History ----------------------------------------------------
+
+export type HistoryEngineFilter = "hematology" | "vision";
+
+export interface RunSummaryItem {
+  run_id: string;
+  engine: EngineName;
+  status: string;
+  subject_ref: string | null;
+  research_only: true;
+  created_at: string;
+  summary: Record<string, unknown> | null;
+}
+
+export interface RunListResponse extends ApiEnvelope {
+  disclaimer: string;
+  runs: RunSummaryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CbcNormalizedEntry {
+  value: number;
+  canonical_unit: string;
+  flag: RangeFlag;
+  reference_low: number;
+  reference_high: number;
+}
+
+export interface CbcInputMetadataEntry {
+  input_value: number;
+  input_unit: string;
+  unit_converted: boolean;
+}
+
+export interface CbcRecordDetail {
+  age_bucket: string | null;
+  sex_bucket: string | null;
+  analytes: {
+    reference_range_note?: string;
+    normalized?: Record<string, CbcNormalizedEntry>;
+    input_metadata?: Record<string, CbcInputMetadataEntry>;
+  };
+  derived: {
+    nlr?: number | null;
+    plr?: number | null;
+    wbc_to_platelet?: number | null;
+    skipped_zero_denominator?: string[];
+  } | null;
+  created_at: string;
+}
+
+export interface ImagingRecordDetail {
+  image_sha256: string;
+  image_format: string;
+  width_px: number;
+  height_px: number;
+  iqa: {
+    baseline_id?: string;
+    quality_flag?: IqaQualityFlag;
+    issue_codes?: string[];
+    issues?: string[];
+    aspect_ratio?: number;
+    channels?: number;
+    source_mode?: string;
+    byte_length?: number;
+    exif_stripped?: boolean;
+    had_embedded_metadata?: boolean;
+    blur_score?: number;
+    brightness_mean?: number;
+    contrast_std?: number;
+    dark_clipped_ratio?: number;
+    bright_clipped_ratio?: number;
+    preprocess?: {
+      target_width_px?: number;
+      target_height_px?: number;
+      tensor_shape_chw?: number[];
+      resized_mean_rgb?: number[];
+    };
+    device_ready?: {
+      selected_device?: string;
+      cuda_available?: boolean;
+    };
+  } | null;
+  created_at: string;
+}
+
+export interface RunDetailItem extends RunSummaryItem {
+  cbc_record: CbcRecordDetail | null;
+  imaging_record: ImagingRecordDetail | null;
+}
+
+export interface RunDetailResponse extends ApiEnvelope {
+  disclaimer: string;
+  run: RunDetailItem;
+}
+
+export interface RunDeleteResponse extends ApiEnvelope {
+  run_id: string;
+  deleted: true;
+}

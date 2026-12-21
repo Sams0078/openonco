@@ -5,9 +5,13 @@ import type {
   EngineName,
   ErrorResponse,
   HealthResponse,
+  HistoryEngineFilter,
   ImagingAnalyzeResponse,
   ModelDetailResponse,
   ModelListResponse,
+  RunDeleteResponse,
+  RunDetailResponse,
+  RunListResponse,
 } from "@/types/api";
 
 const BASE_URL = (
@@ -99,4 +103,27 @@ export function analyzeImage(
     },
     UPLOAD_TIMEOUT_MS,
   );
+}
+
+export function listRuns(params?: {
+  engine?: HistoryEngineFilter;
+  limit?: number;
+  offset?: number;
+}): Promise<ApiResult<RunListResponse>> {
+  const search = new URLSearchParams();
+  if (params?.engine) search.set("engine", params.engine);
+  if (params?.limit !== undefined) search.set("limit", String(params.limit));
+  if (params?.offset !== undefined) search.set("offset", String(params.offset));
+  const qs = search.toString();
+  return request<RunListResponse>(`/runs${qs ? `?${qs}` : ""}`);
+}
+
+export function getRunDetail(runId: string): Promise<ApiResult<RunDetailResponse>> {
+  return request<RunDetailResponse>(`/runs/${encodeURIComponent(runId)}`);
+}
+
+export function deleteRun(runId: string): Promise<ApiResult<RunDeleteResponse>> {
+  return request<RunDeleteResponse>(`/runs/${encodeURIComponent(runId)}`, {
+    method: "DELETE",
+  });
 }
