@@ -61,6 +61,7 @@ class AnalysisRun(Base):
     model_registry_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("model_registry.id", ondelete="RESTRICT"), nullable=True
     )
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     research_only: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
