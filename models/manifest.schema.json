@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Sams0078/openonco/blob/main/models/manifest.schema.json",
+  "title": "OpenOnco Model Artifact Manifest",
+  "description": "Schema for tracked OpenOnco model manifests under models/registry/<engine>/<model-name>/v<semver>.manifest.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "model_id",
+    "model_key",
+    "engine",
+    "version",
+    "status",
+    "artifact_path",
+    "artifact_sha256",
+    "framework",
+    "dataset_reference",
+    "training_configuration",
+    "evaluation_metrics",
+    "intended_use",
+    "limitations",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "SemVer version of this manifest schema (e.g., 1.0.0)."
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "description": "Unique identifier for this versioned model artifact (e.g., hematology-cbc-baseline-v0.1.0)."
+    },
+    "model_key": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "description": "Logical model family key across versions (e.g., hematology-cbc-baseline)."
+    },
+    "engine": {
+      "type": "string",
+      "enum": ["hematology", "vision", "multimodal"],
+      "description": "Target inference engine."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+      "description": "Semantic Version (SemVer) of the model artifact."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["experimental", "candidate", "active", "deprecated"],
+      "description": "Lifecycle status of the model artifact."
+    },
+    "artifact_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Relative path under models/artifacts/ to the local binary weight file."
+    },
+    "artifact_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$",
+      "description": "Expected SHA-256 hex digest of artifact_path verified before loading."
+    },
+    "framework": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ML runtime/framework and version (e.g., scikit-learn==1.10.0, torch==2.11.0+cu128)."
+    },
+    "dataset_reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "source_url",
+        "license",
+        "license_verified",
+        "split_id",
+        "dataset_sha256"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_verified": {
+          "type": "boolean"
+        },
+        "split_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of the subject-grouped train/val/test split."
+        },
+        "dataset_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "SHA-256 hex digest of the dataset manifest or preprocessed split archive."
+        }
+      }
+    },
+    "training_configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "config_path",
+        "config_sha256",
+        "seed",
+        "git_commit_sha"
+      ],
+      "properties": {
+        "config_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "config_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "git_commit_sha": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{7,40}$"
+        }
+      }
+    },
+    "evaluation_metrics": {
+      "type": "object",
+      "description": "Real offline evaluation metrics and explicit baseline reference (never fabricated).",
+      "required": ["baseline_reference"],
+      "properties": {
+        "baseline_reference": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Reference baseline model or naive benchmark compared against."
+        },
+        "report_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["number", "string", "null"]
+          }
+        }
+      },
+      "additionalProperties": {
+        "type": ["number", "string", "boolean", "null", "object", "array"]
+      }
+    },
+    "intended_use": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Research-only intended use statement."
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 5
+      },
+      "description": "Explicit non-empty list of known limitations, caveats, and failure modes."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp when the manifest was created."
+    },
+    "preprocessor_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional relative path under models/artifacts/ to a serialized preprocessor."
+    },
+    "preprocessor_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$",
+      "description": "Expected SHA-256 hex digest of preprocessor_path if present."
+    },
+    "model_card_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional path to the model card Markdown file under docs/models/."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional free-form release or engineering notes."
+    }
+  }
+}
