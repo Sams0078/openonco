@@ -18,7 +18,16 @@ const MILESTONES: { item: string; milestone: string; status: string }[] = [
     milestone: "M2",
     status: "Implemented",
   },
-  { item: "Blood-smear imaging engine", milestone: "M3", status: "Planned" },
+  {
+    item: "Vision EXIF-safe upload & IQA baseline (iqa_baseline_v0) + /imaging workspace",
+    milestone: "M3",
+    status: "Implemented",
+  },
+  {
+    item: "Offline trained ML classifiers (CBC & single-cell blood smear)",
+    milestone: "M2/M3",
+    status: "Planned",
+  },
   { item: "UI integration, run history, Docker packaging", milestone: "M4", status: "Planned" },
 ];
 
@@ -36,7 +45,7 @@ export default function OverviewPage() {
       <HealthCard />
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold text-slate-900">M1 milestone status</h2>
+        <h2 className="mb-2 text-sm font-semibold text-slate-900">Prototype milestone status</h2>
         <table className="w-full border border-slate-200 bg-white text-left text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>

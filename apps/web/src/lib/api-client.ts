@@ -5,6 +5,7 @@ import type {
   EngineName,
   ErrorResponse,
   HealthResponse,
+  ImagingAnalyzeResponse,
   ModelDetailResponse,
   ModelListResponse,
 } from "@/types/api";
@@ -13,7 +14,8 @@ const BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1"
 ).replace(/\/+$/, "");
 
-const TIMEOUT_MS = 4000;
+const DEFAULT_TIMEOUT_MS = 4000;
+const UPLOAD_TIMEOUT_MS = 10000;
 
 export type ApiResult<T> =
   | { ok: true; data: T }
@@ -25,7 +27,11 @@ export type ApiResult<T> =
       details?: ApiErrorDetail[] | null;
     };
 
-async function request<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+): Promise<ApiResult<T>> {
   try {
     const response = await fetch(`${BASE_URL}${path}`, {
       ...init,
@@ -34,7 +40,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<ApiResult<T
         Accept: "application/json",
         ...init?.headers,
       },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       let message = `API returned HTTP ${response.status}`;
@@ -74,4 +80,23 @@ export function analyzeCbc(payload: CbcAnalyzeRequest): Promise<ApiResult<CbcAna
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+}
+
+export function analyzeImage(
+  file: File,
+  subjectRef?: string | null,
+): Promise<ApiResult<ImagingAnalyzeResponse>> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (subjectRef && subjectRef.trim() !== "") {
+    formData.append("subject_ref", subjectRef.trim());
+  }
+  return request<ImagingAnalyzeResponse>(
+    "/imaging/analyze",
+    {
+      method: "POST",
+      body: formData,
+    },
+    UPLOAD_TIMEOUT_MS,
+  );
 }

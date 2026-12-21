@@ -1,11 +1,5 @@
-import { PlannedCard } from "@/components/PlannedCard";
+import { ImagingWorkspace } from "@/components/ImagingWorkspace";
 
 export default function ImagingPage() {
-  return (
-    <PlannedCard
-      title="Blood Smear Imaging"
-      milestone="M3"
-      description="Image upload validation, quality assessment, and the vision baseline are not implemented yet."
-    />
-  );
+  return <ImagingWorkspace />;
 }

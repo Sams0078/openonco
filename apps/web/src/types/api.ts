@@ -144,3 +144,68 @@ export interface CbcAnalyzeResponse extends ApiEnvelope {
   warnings: string[];
   limitations: string[];
 }
+
+// -- M3: Blood-Smear Vision IQA & Preprocessing Baseline -----------------------------------
+
+export type ImageFormat = "JPEG" | "PNG" | "WEBP" | "BMP";
+export type IqaQualityFlag = "pass" | "warning" | "reject";
+
+export interface ImagingMetadata {
+  image_sha256: string;
+  image_format: ImageFormat;
+  source_mode: string;
+  byte_length: number;
+  exif_stripped: true;
+  had_embedded_metadata: boolean;
+}
+
+export interface ImagingIqa {
+  width_px: number;
+  height_px: number;
+  aspect_ratio: number;
+  channels: number;
+  blur_score: number;
+  brightness_mean: number;
+  contrast_std: number;
+  dark_clipped_ratio: number;
+  bright_clipped_ratio: number;
+  quality_flag: IqaQualityFlag;
+  issue_codes: string[];
+  issues: string[];
+}
+
+export interface ImagingPreprocess {
+  target_width_px: number;
+  target_height_px: number;
+  channels: number;
+  color_space: string;
+  value_range: number[];
+  tensor_shape_chw: number[];
+  resized_mean_rgb: number[];
+}
+
+export interface ImagingDeviceReadiness {
+  selected_device: "cuda" | "cpu";
+  cuda_available: boolean;
+}
+
+export interface ImagingAnalyzeResponse extends ApiEnvelope {
+  run_id: string;
+  created_at: string;
+  disclaimer: string;
+  engine: "vision";
+  status: "completed";
+  baseline: {
+    baseline_id: "iqa_baseline_v0";
+    kind: "deterministic_iqa_baseline";
+    classification_active: false;
+  };
+  result: {
+    metadata: ImagingMetadata;
+    iqa: ImagingIqa;
+    preprocess: ImagingPreprocess;
+    device_ready: ImagingDeviceReadiness;
+  };
+  warnings: string[];
+  limitations: string[];
+}
