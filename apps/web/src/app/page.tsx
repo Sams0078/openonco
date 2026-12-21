@@ -7,13 +7,17 @@ const MILESTONES: { item: string; milestone: string; status: string }[] = [
   { item: "FastAPI core: /health, /models, error envelope", milestone: "M1", status: "Implemented" },
   { item: "Model registry loader (SHA-256, fail-closed)", milestone: "M1", status: "Implemented" },
   {
-    item: "PostgreSQL schema + Alembic (live migration run pending local DB setup)",
+    item: "PostgreSQL schema + Alembic migrations",
     milestone: "M1",
-    status: "In Development",
+    status: "Implemented",
   },
   { item: "This web shell", milestone: "M1", status: "Implemented" },
-  { item: "CI workflows (not yet run on GitHub)", milestone: "M1", status: "In Development" },
-  { item: "CBC analysis engine", milestone: "M2", status: "Planned" },
+  { item: "CI workflows (api-ci, web-ci)", milestone: "M1", status: "Implemented" },
+  {
+    item: "Deterministic CBC baseline engine (rule_baseline_v0) + /cbc workspace",
+    milestone: "M2",
+    status: "Implemented",
+  },
   { item: "Blood-smear imaging engine", milestone: "M3", status: "Planned" },
   { item: "UI integration, run history, Docker packaging", milestone: "M4", status: "Planned" },
 ];
