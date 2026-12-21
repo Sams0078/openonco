@@ -1,0 +1,73 @@
+name: api-ci
+
+on:
+  push:
+    paths:
+      - "apps/api/**"
+      - "models/manifest.schema.json"
+      - ".github/workflows/api-ci.yml"
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "models/manifest.schema.json"
+      - ".github/workflows/api-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: openonco_ci
+          POSTGRES_PASSWORD: openonco_ci_password # ephemeral CI-only service, not a real secret
+          POSTGRES_DB: openonco_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U openonco_ci -d openonco_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://openonco_ci:openonco_ci_password@localhost:5432/openonco_test
+      TEST_DATABASE_URL: postgresql+psycopg://openonco_ci:openonco_ci_password@localhost:5432/openonco_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      # uv.lock pins torch/torchvision to the cu128 index (kept for local GPU use). On Linux that pulls
+      # multi-GB CUDA wheels (torch + nvidia-* + triton) that M1 tests never import (torch is imported
+      # lazily). Skip exactly those packages; every other dependency stays pinned by uv.lock (--frozen).
+      - name: Sync dependencies (CPU runner, without CUDA wheels)
+        shell: bash
+        run: |
+          SKIP=$(grep -oE '^name = "(torch|torchvision|triton|nvidia-[^"]+|cuda-[^"]+)"' uv.lock \
+            | sed -E 's/^name = "(.*)"$/--no-install-package \1/' | sort -u | tr '\n' ' ')
+          uv sync --frozen --extra research --extra dev $SKIP
+
+      - name: Ruff
+        run: uv run --no-sync ruff check .
+
+      - name: Mypy
+        run: uv run --no-sync mypy app
+
+      - name: Pytest (includes Postgres migration round-trip)
+        run: uv run --no-sync pytest -v
+
+      - name: Bandit
+        run: uv run --no-sync bandit -r app -ll
+
+      # Not silenced: any advisory fails the job so it gets triaged.
+      - name: pip-audit
+        run: uv run --no-sync pip-audit
