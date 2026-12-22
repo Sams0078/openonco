@@ -18,7 +18,21 @@ Release tag [`v0.1.0`](https://github.com/Sams0078/openonco/releases/tag/v0.1.0)
 - **`/cbc` — Hematology CBC Baseline (`rule_baseline_v0`):** Unit-explicit normalization (`g/dL` ↔ `g/L`, `10^9/L` ↔ `/µL`, `10^12/L` ↔ `million/µL`, `fL`), draft adult research reference-range flagging (`low` / `normal` / `high`), derived ratios (`NLR`, `PLR`, `WBC/Platelet`) with zero-denominator guards, and PostgreSQL persistence (`POST /api/v1/cbc/analyze`).
 - **`/imaging` — Privacy-First Blood-Smear IQA (`iqa_baseline_v0`):** Magic-byte & extension validation (`JPEG`, `PNG`, `WebP`, `BMP`), upload size limits (`413`) and disguised-file rejection (`415`), unconditional in-memory EXIF/metadata stripping, deterministic IQA metrics (Laplacian blur score, brightness, contrast, clipping, `pass`/`warning`/`reject`), CUDA/CPU device readiness check, and **zero raw image bytes stored** in PostgreSQL (`POST /api/v1/imaging/analyze`).
 - **`/history` — Analysis Run History Dashboard:** Paginated run list ordered newest-first with engine filters (`All`, `Hematology (CBC)`, `Vision (Imaging)`), joined structured detail view (`cbc_records` / `imaging_records`), and cascading delete (`GET /api/v1/runs`, `GET /api/v1/runs/{run_id}`, `DELETE /api/v1/runs/{run_id}`).
-- **Verification & CI:** **75 passing `pytest` tests** (unit, contract, security, AST import-boundary, and live PostgreSQL persistence + Alembic round-trip) plus `ruff`, `mypy` (strict), `bandit`, `tsc --noEmit`, `eslint`, `next build`, and GitHub Actions (`api-ci`, `web-ci`).
+- **Verification & CI:** **75 passing `pytest` tests** (including live PostgreSQL persistence & Alembic migration round-trip) plus `ruff`, `mypy` (strict), `bandit`, `tsc --noEmit`, `eslint`, `next build`, and GitHub Actions (`api-ci`, `web-ci`).
+
+---
+
+## Screenshots
+
+Captured locally on `v0.1.0` using synthetic demo values (`SYNTHETIC_DEMO_001` — no real patient data):
+
+### CBC Analysis — Unit-Explicit Input Form (`/cbc`)
+
+![OpenOnco CBC Hematology Analysis Input Form](docs/screenshots/cbc-analysis-input.png)
+
+### CBC Analysis — Baseline Run Summary, Derived Indices & Disclaimers (`/cbc`)
+
+![OpenOnco CBC Baseline Run Summary and Derived Indices](docs/screenshots/cbc-analysis-results.jpg)
 
 ---
 
