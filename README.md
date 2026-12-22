@@ -10,27 +10,38 @@ OpenOnco is an open-source, local-first research platform for blood-cancer scree
 
 ---
 
+## What's Implemented (`v0.1.0`)
+
+Release tag [`v0.1.0`](https://github.com/Sams0078/openonco/releases/tag/v0.1.0) delivers the end-to-end deterministic research vertical slice (`M0–M4`) live on `main`:
+
+- **Local-First Stack:** FastAPI modular monolith (`apps/api`, Python `3.12.10` via `uv`), Next.js `16.5.3` frontend (`apps/web`, App Router + Turbopack), and PostgreSQL `18.6` persistence (`SQLAlchemy 2.x` + `Alembic` migrations, `postgresql+psycopg://`).
+- **`/cbc` — Hematology CBC Baseline (`rule_baseline_v0`):** Unit-explicit normalization (`g/dL` ↔ `g/L`, `10^9/L` ↔ `/µL`, `10^12/L` ↔ `million/µL`, `fL`), draft adult research reference-range flagging (`low` / `normal` / `high`), derived ratios (`NLR`, `PLR`, `WBC/Platelet`) with zero-denominator guards, and PostgreSQL persistence (`POST /api/v1/cbc/analyze`).
+- **`/imaging` — Privacy-First Blood-Smear IQA (`iqa_baseline_v0`):** Magic-byte & extension validation (`JPEG`, `PNG`, `WebP`, `BMP`), upload size limits (`413`) and disguised-file rejection (`415`), unconditional in-memory EXIF/metadata stripping, deterministic IQA metrics (Laplacian blur score, brightness, contrast, clipping, `pass`/`warning`/`reject`), CUDA/CPU device readiness check, and **zero raw image bytes stored** in PostgreSQL (`POST /api/v1/imaging/analyze`).
+- **`/history` — Analysis Run History Dashboard:** Paginated run list ordered newest-first with engine filters (`All`, `Hematology (CBC)`, `Vision (Imaging)`), joined structured detail view (`cbc_records` / `imaging_records`), and cascading delete (`GET /api/v1/runs`, `GET /api/v1/runs/{run_id}`, `DELETE /api/v1/runs/{run_id}`).
+- **Verification & CI:** **75 passing `pytest` tests** (unit, contract, security, AST import-boundary, and live PostgreSQL persistence + Alembic round-trip) plus `ruff`, `mypy` (strict), `bandit`, `tsc --noEmit`, `eslint`, `next build`, and GitHub Actions (`api-ci`, `web-ci`).
+
+---
+
 ## Current Status Matrix
 
 OpenOnco tracks progress using a five-label status taxonomy:
 
 - **`Implemented`** — Present and verified in the repository today.
 - **`In Development`** — Actively being authored in the current milestone.
-- **`Planned`** — Scoped for an upcoming milestone (`v0.1.0` or `v1.0.0`).
+- **`Planned`** — Scoped for an upcoming milestone (`v0.1.0`+ or `v1.0.0`).
 - **`Experimental`** — Research prototype work requiring offline validation before serving.
 - **`Future Research`** — Scoped to `V2.0–V5.0` RFCs; no source code or empty folders on disk.
 
 | Area | Target Milestone | Status | Notes |
 | --- | --- | --- | --- |
-| Repository skeleton, hygiene files, proposed `AGPL-3.0` license | `v0.1.0` (Bootstrap) | `Implemented` | Commit `59c97d4` |
-| Backend & offline research Python environment (`apps/api`, `uv`) | `v0.1.0` (Bootstrap) | `Implemented` | Python `3.12.10`, PyTorch `2.11.0+cu128` |
-| Clean Next.js frontend starter scaffold (`apps/web`) | `v0.1.0` (Bootstrap) | `Implemented` | Next.js `16.5.3` (Turbopack), `recharts`, `lucide-react`, `zod` |
-| Foundation documentation, manifest schema, ADRs, RFCs, templates | `v0.1.0` (`M0`) | `In Development` | Current milestone |
-| FastAPI modular monolith core, DB layer, manifest registry | `v0.1.0` (`M1`) | `Planned` | No application source code yet |
-| Hematology CBC analysis & baseline abnormality engine | `v0.1.0` (`M2`) | `Planned` | Basic scikit-learn feature importance (`shap` deferred to V2.0) |
-| Vision blood-smear IQA, preprocessing & baseline classifier | `v0.1.0` (`M3`) | `Planned` | Single-cell baseline; offline evaluation required |
-| Web UI integration, end-to-end tests & Docker Compose polish | `v0.1.0` (`M4`) | `Planned` | Dockerfiles / Docker Compose deferred until M4 |
-| RBAC, AES-256-GCM field encryption & security hardening | `v1.0.0` (`M5`) | `Planned` | Production-style local-first security boundary |
+| Repository skeleton, hygiene files, proposed `AGPL-3.0` license, `uv` & Next.js `16.5.3` env | `v0.1.0` (Bootstrap) | `Implemented` (`Completed`) | Commit `59c97d4` |
+| Foundation documentation, manifest schema, ADRs, RFCs, templates | `v0.1.0` (`M0`) | `Implemented` (`Completed`) | Commits `be08937`–`6c0b49e` |
+| FastAPI modular monolith core, PostgreSQL `18.6` schema & Alembic, manifest registry, Next.js shell & CI | `v0.1.0` (`M1`) | `Implemented` (`Completed`) | `/health`, `/models`, fail-closed SHA-256 registry, `api-ci` & `web-ci` |
+| Hematology CBC deterministic baseline engine (`rule_baseline_v0`), persistence & `/cbc` UI | `v0.1.0` (`M2`) | `Implemented` (`Completed`) | Unit conversion, derived ratios, zero-denominator guards (`POST /api/v1/cbc/analyze`) |
+| Vision EXIF-safe upload pipeline, IQA baseline (`iqa_baseline_v0`), persistence & `/imaging` UI | `v0.1.0` (`M3`) | `Implemented` (`Completed`) | Magic-byte checks, in-memory EXIF strip, zero raw bytes stored (`POST /api/v1/imaging/analyze`) |
+| Analysis run history API & interactive `/history` dashboard | `v0.1.0` (`M4`) | `Implemented` (`Completed`) | Paginated `GET/DELETE /api/v1/runs`, joined details, cascading delete (Docker packaging deferred) |
+| PyTorch BloodMNIST / C-NMC training pipeline & verified model manifests | `M5` (Next) | `Planned` (`Next / Planned`) | Offline training, leakage-safe splits (`GroupKFold`, `imagehash`), SHA-256 manifest serving |
+| RBAC, AES-256-GCM field encryption, security hardening & Docker Compose polish | `v1.0.0` | `Planned` | Local-first hardened release boundary |
 | Advanced explainability (`shap`, `mapie`), `xgboost`, `ResNet`/`EfficientNet`, `U-Net`, `Grad-CAM` | `V2.0` | `Future Research` | Documented in `docs/rfc/` |
 | Multimodal fusion & longitudinal temporal modeling (Kalman filtering) | `V3.0` | `Future Research` | Documented in `docs/rfc/` |
 | Literature RAG (`pgvector`) & claim-to-citation verification | `V4.0` | `Future Research` | Documented in `docs/rfc/` |
@@ -45,13 +56,13 @@ All versions below match the files currently installed and locked in this reposi
 | Layer | Technology | Verified Version / Source |
 | --- | --- | --- |
 | Backend / Research Runtime | Python + `uv` | `Python 3.12.10` (`requires-python = ">=3.11,<3.13"` in [apps/api/pyproject.toml](apps/api/pyproject.toml)) |
-| API & Data Stack | FastAPI, Uvicorn, Pydantic v2, SQLAlchemy, Alembic, `psycopg[binary]` | Locked in [apps/api/uv.lock](apps/api/uv.lock) |
+| API & Data Stack | FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2.x, Alembic, `psycopg[binary]` | Locked in [apps/api/uv.lock](apps/api/uv.lock) |
 | ML & Vision Stack | PyTorch + Torchvision (CUDA), scikit-learn, NumPy, Pandas, OpenCV headless, Pillow, `imagehash` | `torch 2.11.0+cu128` verified on local NVIDIA GPU |
 | Security & Schema | `cryptography`, `jsonschema`, `structlog`, `bandit`, `pip-audit` | Locked in [apps/api/uv.lock](apps/api/uv.lock) |
 | Frontend | Next.js (App Router, Turbopack), React, TypeScript, Tailwind CSS | `Next.js 16.5.3`, `React 19.3.1`, `Tailwind CSS 4.3.3` ([apps/web/package.json](apps/web/package.json)) |
 | Frontend UI & Validation | `recharts`, `lucide-react`, `zod` | Locked in [apps/web/package-lock.json](apps/web/package-lock.json) |
-| Database (Dev) | Native PostgreSQL client / configurable `DATABASE_URL` | `PostgreSQL 18.6` (`psql`); temporary SQLite also supported via [.env.example](.env.example) |
-| Container Packaging | Docker / Docker Compose | **Deferred to `v0.1.0` release polish (`M4`)** |
+| Database | Native PostgreSQL (`postgresql+psycopg://`) | `PostgreSQL 18.6` (`psql`); configured via [.env.example](.env.example) |
+| Container Packaging | Docker / Docker Compose | Deferred to release polish |
 
 ---
 
@@ -60,19 +71,17 @@ All versions below match the files currently installed and locked in this reposi
 Only active `v0.1.0` directories are present on disk. Future `V2.0–V5.0` modules (`multimodal/`, RAG engine, `segmentation/`, `temporal/` Kalman, `k8s/`/`terraform/`) are intentionally omitted until their milestones open and are tracked in [docs/rfc/](docs/rfc/v2-explainability-and-vision-models.md).
 
 ```text
-.github/          Issue and pull request templates
-apps/api/         FastAPI modular monolith, inference engines, and test suites (uv)
-apps/web/         Next.js 16.5.3 frontend workspace (npm)
+.github/          GitHub Actions CI (api-ci, web-ci) and issue/PR templates
+apps/api/         FastAPI modular monolith, pure hematology/vision engines, Alembic, and 75 tests (uv)
+apps/web/         Next.js 16.5.3 frontend workspace: /, /cbc, /imaging, /history, /models (npm)
 research/         Offline dataset prep, validation, training, and evaluation (never imported by apps/api)
 models/           JSON Schema (manifest.schema.json), tracked manifests (registry/), gitignored weights (artifacts/)
 configs/          Reference ranges, vision configs, and experiment manifests
 docs/             Architecture, security, dataset/model governance, ADRs, and V2–V5 RFCs
-infra/            Database config (Docker packaging deferred to M4)
+infra/            Database config (Docker packaging deferred)
 scripts/          Synthetic fixture and maintenance scripts
 data/             Local gitignored dataset directory (only data/README.md is tracked)
 ```
-
-Empty directories are intentionally left without `.gitkeep` placeholders until real files land in `M1–M4`.
 
 ---
 
