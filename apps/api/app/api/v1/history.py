@@ -123,12 +123,19 @@ def get_run_detail_endpoint(
 
     imaging_detail: ImagingRecordDetailSchema | None = None
     if imaging_row is not None:
+        persisted_cls = (
+            imaging_row.iqa.get("classification")
+            if isinstance(imaging_row.iqa, dict)
+            and isinstance(imaging_row.iqa.get("classification"), dict)
+            else None
+        )
         imaging_detail = ImagingRecordDetailSchema(
             image_sha256=imaging_row.image_sha256,
             image_format=imaging_row.image_format,
             width_px=imaging_row.width_px,
             height_px=imaging_row.height_px,
             iqa=imaging_row.iqa,
+            classification=persisted_cls,
             created_at=_iso_utc(imaging_row.created_at),
         )
 

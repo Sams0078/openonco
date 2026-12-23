@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { deleteRun, getRunDetail, listRuns } from "@/lib/api-client";
 import type {
   HistoryEngineFilter,
+  ImagingClassificationResult,
   IqaQualityFlag,
   RangeFlag,
   RunDetailItem,
@@ -64,7 +65,22 @@ function renderCompactSummary(run: RunSummaryItem): string {
     const w = typeof s.width_px === "number" ? s.width_px : null;
     const h = typeof s.height_px === "number" ? s.height_px : null;
     const dims = w !== null && h !== null ? `${w}×${h}` : "";
-    return [`IQA: ${q}`, fmt, dims].filter(Boolean).join(" · ");
+    let clsNote = "";
+    if (s.classification && typeof s.classification === "object") {
+      const clsObj = s.classification as Record<string, unknown>;
+      if (
+        clsObj.status === "completed" &&
+        typeof clsObj.predicted_label === "string" &&
+        typeof clsObj.top_probability === "number"
+      ) {
+        clsNote = `BloodMNIST: ${clsObj.predicted_label} (${(clsObj.top_probability * 100).toFixed(1)}%)`;
+      } else if (clsObj.status === "abstained") {
+        clsNote = "BloodMNIST: Abstained";
+      } else if (clsObj.status === "model_unavailable") {
+        clsNote = "BloodMNIST: Unavailable";
+      }
+    }
+    return [`IQA: ${q}`, clsNote, fmt, dims].filter(Boolean).join(" · ");
   }
   return run.status;
 }
@@ -611,6 +627,108 @@ export function HistoryWorkspace() {
                     </ul>
                   </div>
                 )}
+
+              {(() => {
+                const persistedCls: ImagingClassificationResult | null =
+                  detailState.detail.imaging_record.classification ??
+                  detailState.detail.imaging_record.iqa?.classification ??
+                  null;
+                if (!persistedCls) return null;
+
+                const sorted = [...(persistedCls.classes ?? [])].sort(
+                  (a, b) => b.probability - a.probability,
+                );
+
+                return (
+                  <div className="space-y-3 rounded border border-slate-200 bg-slate-50 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">
+                          Single-Cell Classification (BloodMNIST ONNX)
+                        </span>
+                        <span className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                          {persistedCls.model_key} v{persistedCls.model_version}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {persistedCls.sha256_verified && (
+                          <span className="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                            SHA-256 Verified
+                          </span>
+                        )}
+                        {persistedCls.temperature !== null && (
+                          <span className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                            T = {persistedCls.temperature}
+                          </span>
+                        )}
+                        <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-700">
+                          {persistedCls.status}
+                        </span>
+                      </div>
+                    </div>
+
+                    {persistedCls.status === "completed" &&
+                      persistedCls.predicted_label &&
+                      persistedCls.top_probability !== null && (
+                        <div className="space-y-3">
+                          <p className="text-slate-800">
+                            Top Predicted Class:{" "}
+                            <strong className="text-slate-900">
+                              {persistedCls.predicted_label}
+                            </strong>{" "}
+                            <span className="font-mono text-slate-600">
+                              ({persistedCls.predicted_class},{" "}
+                              {(persistedCls.top_probability * 100).toFixed(2)}%)
+                            </span>
+                          </p>
+                          {sorted.length > 0 && (
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              {sorted.map((item) => {
+                                const isTop = item.class_key === persistedCls.predicted_class;
+                                const pct = Math.max(0.5, Math.min(100, item.probability * 100));
+                                return (
+                                  <div
+                                    key={item.class_key}
+                                    className="rounded border border-slate-200 bg-white p-2"
+                                  >
+                                    <div className="flex items-center justify-between">
+                                      <span
+                                        className={
+                                          isTop
+                                            ? "font-semibold text-slate-900"
+                                            : "text-slate-700"
+                                        }
+                                      >
+                                        {item.label}
+                                      </span>
+                                      <span className="font-mono text-slate-700">
+                                        {(item.probability * 100).toFixed(2)}%
+                                      </span>
+                                    </div>
+                                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-slate-100">
+                                      <div
+                                        style={{ width: `${pct}%` }}
+                                        className={`h-full rounded ${
+                                          isTop ? "bg-slate-900" : "bg-slate-400"
+                                        }`}
+                                      />
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                    {persistedCls.status !== "completed" && (
+                      <p className="text-slate-700">{persistedCls.message}</p>
+                    )}
+
+                    <p className="text-[11px] text-slate-600">{persistedCls.ood_warning}</p>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </section>

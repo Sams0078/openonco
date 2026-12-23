@@ -43,7 +43,7 @@ class CbcRecordDetailSchema(BaseModel):
 
 
 class ImagingRecordDetailSchema(BaseModel):
-    """Metadata and deterministic IQA metrics only — never raw image bytes."""
+    """Metadata, deterministic IQA metrics, and structured prediction JSON — zero raw bytes."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -52,6 +52,7 @@ class ImagingRecordDetailSchema(BaseModel):
     width_px: int
     height_px: int
     iqa: dict[str, Any] | None = None
+    classification: dict[str, Any] | None = None
     created_at: str
 
 

@@ -189,6 +189,36 @@ export interface ImagingDeviceReadiness {
   cuda_available: boolean;
 }
 
+export type ImagingClassificationStatus = "completed" | "abstained" | "model_unavailable";
+
+export interface ImagingClassProbability {
+  class_key: string;
+  label: string;
+  probability: number;
+}
+
+export interface ImagingClassificationResult {
+  status: ImagingClassificationStatus;
+  research_only: true;
+  disclaimer: string;
+  model_id: string;
+  model_key: string;
+  model_version: string;
+  artifact_sha256: string | null;
+  sha256_verified: boolean;
+  execution_provider: string | null;
+  input_resolution_px: number[];
+  temperature: number | null;
+  predicted_class: string | null;
+  predicted_label: string | null;
+  top_probability: number | null;
+  probabilities: Record<string, number> | null;
+  classes: ImagingClassProbability[];
+  unavailable_reason: string | null;
+  message: string;
+  ood_warning: string;
+}
+
 export interface ImagingAnalyzeResponse extends ApiEnvelope {
   run_id: string;
   created_at: string;
@@ -198,13 +228,14 @@ export interface ImagingAnalyzeResponse extends ApiEnvelope {
   baseline: {
     baseline_id: "iqa_baseline_v0";
     kind: "deterministic_iqa_baseline";
-    classification_active: false;
+    classification_active: boolean;
   };
   result: {
     metadata: ImagingMetadata;
     iqa: ImagingIqa;
     preprocess: ImagingPreprocess;
     device_ready: ImagingDeviceReadiness;
+    classification: ImagingClassificationResult | null;
   };
   warnings: string[];
   limitations: string[];
@@ -294,7 +325,9 @@ export interface ImagingRecordDetail {
       selected_device?: string;
       cuda_available?: boolean;
     };
+    classification?: ImagingClassificationResult | null;
   } | null;
+  classification?: ImagingClassificationResult | null;
   created_at: string;
 }
 

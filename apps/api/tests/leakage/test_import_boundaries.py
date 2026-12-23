@@ -39,3 +39,21 @@ def test_engines_do_not_import_db_or_sqlalchemy_when_present() -> None:
     engines = APP_DIR / "engines"
     if engines.is_dir():
         assert _violations(engines, ("app.db", "sqlalchemy", "research")) == []
+
+
+def test_onnx_vision_serving_never_imports_torch_or_research() -> None:
+    onnx_targets = [
+        APP_DIR / "engines" / "vision" / "bloodmnist_onnx.py",
+        APP_DIR / "inference" / "vision_onnx.py",
+        APP_DIR / "api" / "v1" / "imaging.py",
+    ]
+    for target in onnx_targets:
+        assert target.is_file(), f"Missing expected module: {target}"
+        imported = _imported_modules(target)
+        forbidden = ("torch", "torchvision", "research")
+        bad = [
+            mod
+            for mod in imported
+            if any(mod == prefix or mod.startswith(prefix + ".") for prefix in forbidden)
+        ]
+        assert bad == [], f"{target.name} imported forbidden packages: {bad}"

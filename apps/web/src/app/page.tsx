@@ -24,14 +24,24 @@ const MILESTONES: { item: string; milestone: string; status: string }[] = [
     status: "Implemented",
   },
   {
-    item: "Offline trained ML classifiers (CBC & single-cell blood smear)",
-    milestone: "M2/M3",
-    status: "Planned",
-  },
-  {
     item: "Analysis run history API (/runs) + interactive /history workspace",
     milestone: "M4",
     status: "Implemented",
+  },
+  {
+    item: "Offline BloodMNIST PyTorch training, calibration & SHA-256 manifest export",
+    milestone: "M5",
+    status: "Implemented",
+  },
+  {
+    item: "SHA-256 verified BloodMNIST ONNX Runtime single-cell inference in /imaging",
+    milestone: "M5.2",
+    status: "Implemented",
+  },
+  {
+    item: "Offline trained CBC hematology & leukemia/smear ML classifiers",
+    milestone: "V1.0+",
+    status: "Planned",
   },
   {
     item: "Dockerfiles & Docker Compose local release packaging",

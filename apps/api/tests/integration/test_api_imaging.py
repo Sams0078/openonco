@@ -1,10 +1,13 @@
 """Integration tests for POST /api/v1/imaging/analyze (validation, EXIF strip, and Postgres)."""
 
 import io
+import json
 import os
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -16,6 +19,8 @@ from sqlalchemy.exc import OperationalError
 from app.core.config import Settings
 from app.db.models import AnalysisRun, ImagingRecord
 from app.db.session import get_db
+from app.engines.vision.bloodmnist_onnx import calibrated_softmax
+from app.inference.vision_onnx import BloodMnistOnnxEngine
 from app.main import create_app
 
 ClientFactory = Callable[..., TestClient]
@@ -240,3 +245,203 @@ def test_imaging_analyze_persists_to_postgres(
             db.commit()
     finally:
         engine.dispose()
+
+
+@dataclass(frozen=True)
+class _MockNodeArg:
+    name: str
+    shape: tuple[Any, ...]
+
+
+class _MockRawLogitsOnnxSession:
+    """Synthetic ONNX session returning unscaled raw `logits` to test T=0.96592 calibration."""
+
+    def __init__(self, raw_logits: list[float]) -> None:
+        self._raw_logits = np.asarray([raw_logits], dtype=np.float32)
+
+    def get_inputs(self) -> Sequence[_MockNodeArg]:
+        return (_MockNodeArg(name="images", shape=("batch", 3, 64, 64)),)
+
+    def get_outputs(self) -> Sequence[_MockNodeArg]:
+        return (_MockNodeArg(name="logits", shape=("batch", 8)),)
+
+    def run(
+        self,
+        output_names: Sequence[str] | None,
+        input_feed: Mapping[str, np.ndarray],
+    ) -> Sequence[Any]:
+        assert input_feed["images"].shape == (1, 3, 64, 64)
+        return (self._raw_logits,)
+
+
+def test_imaging_analyze_with_bloodmnist_onnx_returns_calibrated_probs_and_zero_raw_bytes(
+    app: FastAPI,
+    client: ClientFactory,
+    write_model: Any,
+) -> None:
+    raw_logits = [-1.5, -0.8, 0.2, 0.6, 3.2, -0.4, 1.0, -2.1]
+    manifest = write_model(
+        "bloodmnist-resnet18",
+        "vision",
+        content=b"synthetic-verified-onnx-binary",
+        evaluation_metrics={
+            "research_only": True,
+            "baseline_reference": "iqa_baseline_v0",
+            "metrics": {"temperature": 0.96592},
+        },
+        limitations=[
+            "Research-only benchmark classifier trained on MedMNIST BloodMNIST (8 normal classes).",
+            "Single-cell crops only; out-of-distribution on full peripheral blood smears.",
+        ],
+    )
+    app.state.bloodmnist_engine = BloodMnistOnnxEngine(
+        session_factory=lambda _: _MockRawLogitsOnnxSession(raw_logits)
+    )
+    session = _RecordingSession()
+    app.dependency_overrides[get_db] = lambda: session
+    png_bytes = _synthetic_png_bytes()
+
+    with client() as c:
+        response = c.post(
+            "/api/v1/imaging/analyze",
+            files={"file": ("single_cell.png", png_bytes, "image/png")},
+            data={"subject_ref": "SYNTHETIC_CELL_007", "run_bloodmnist": "true"},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["research_only"] is True
+    assert body["baseline"]["classification_active"] is True
+
+    cls = body["result"]["classification"]
+    assert cls is not None
+    assert cls["status"] == "completed"
+    assert cls["research_only"] is True
+    assert cls["model_id"] == "vision-bloodmnist-resnet18-v0.1.0"
+    assert cls["model_key"] == "vision-bloodmnist-resnet18"
+    assert cls["model_version"] == "0.1.0"
+    assert cls["sha256_verified"] is True
+    assert cls["artifact_sha256"] == manifest["artifact_sha256"]
+    assert cls["execution_provider"] == "CPUExecutionProvider"
+    assert cls["input_resolution_px"] == [64, 64]
+    assert cls["temperature"] == pytest.approx(0.96592)
+    assert cls["predicted_class"] == "lymphocyte"
+    assert cls["predicted_label"] == "Lymphocyte"
+    assert "Single-cell patch" in cls["ood_warning"]
+
+    expected_probs = calibrated_softmax(
+        np.asarray(raw_logits, dtype=np.float64),
+        temperature=0.96592,
+        already_temperature_scaled=False,
+    )
+    assert len(cls["classes"]) == 8
+    assert sum(cls["probabilities"].values()) == pytest.approx(1.0, abs=1e-4)
+    assert cls["top_probability"] == pytest.approx(float(expected_probs[4]), abs=1e-5)
+
+    # Verify zero raw image bytes in persisted SQLAlchemy rows.
+    assert session.committed is True
+    run_row, img_row = session.added
+    assert isinstance(run_row, AnalysisRun)
+    assert isinstance(img_row, ImagingRecord)
+    assert not hasattr(img_row, "raw_bytes")
+    assert run_row.summary is not None
+    assert run_row.summary["classification"]["predicted_class"] == "lymphocyte"
+    assert img_row.iqa is not None
+    assert img_row.iqa["classification"]["model_id"] == "vision-bloodmnist-resnet18-v0.1.0"
+    serialized = json.dumps({"summary": run_row.summary, "iqa": img_row.iqa})
+    assert "PNG" in serialized  # format string metadata only
+    assert png_bytes[:16].decode("latin1") not in serialized
+
+
+def test_imaging_analyze_with_bloodmnist_falls_back_cleanly_when_missing_or_tampered(
+    app: FastAPI,
+    client: ClientFactory,
+    dirs: tuple[Path, Path],
+    write_model: Any,
+) -> None:
+    _, artifacts = dirs
+    session = _RecordingSession()
+    app.dependency_overrides[get_db] = lambda: session
+    png_bytes = _synthetic_png_bytes()
+
+    # 1. Fresh clone / CI state: manifest exists, local .onnx binary missing -> model_unavailable.
+    write_model("bloodmnist-resnet18", "vision", content=b"onnx-weights")
+    (artifacts / "vision" / "bloodmnist-resnet18.bin").unlink()
+
+    with client() as c:
+        missing_resp = c.post(
+            "/api/v1/imaging/analyze",
+            files={"file": ("cell.png", png_bytes, "image/png")},
+            data={"run_bloodmnist": "true"},
+        )
+    assert missing_resp.status_code == 200
+    missing_body = missing_resp.json()
+    assert missing_body["baseline"]["classification_active"] is False
+    assert missing_body["result"]["classification"]["status"] == "model_unavailable"
+    assert missing_body["result"]["classification"]["unavailable_reason"] == "artifact_missing"
+    assert missing_body["result"]["classification"]["sha256_verified"] is False
+    assert missing_body["result"]["classification"]["probabilities"] is None
+
+    # 2. Tampered .onnx binary: SHA-256 mismatch -> fail-closed model_unavailable.
+    write_model("bloodmnist-resnet18", "vision", content=b"onnx-weights-original")
+    (artifacts / "vision" / "bloodmnist-resnet18.bin").write_bytes(b"onnx-weights-TAMPERED")
+
+    with client() as c:
+        tamper_resp = c.post(
+            "/api/v1/imaging/analyze",
+            files={"file": ("cell.png", png_bytes, "image/png")},
+            data={"run_bloodmnist": "true"},
+        )
+    assert tamper_resp.status_code == 200
+    tamper_body = tamper_resp.json()
+    assert tamper_body["baseline"]["classification_active"] is False
+    assert tamper_body["result"]["classification"]["status"] == "model_unavailable"
+    assert (
+        tamper_body["result"]["classification"]["unavailable_reason"]
+        == "artifact_checksum_mismatch"
+    )
+    assert tamper_body["result"]["classification"]["sha256_verified"] is False
+
+
+@pytest.mark.postgres
+def test_imaging_bloodmnist_persists_structured_prediction_to_postgres_and_history(
+    migrated_pg_url: str,
+    app: FastAPI,
+    client: ClientFactory,
+    write_model: Any,
+) -> None:
+    write_model(
+        "bloodmnist-resnet18",
+        "vision",
+        content=b"pg-verified-onnx",
+        evaluation_metrics={
+            "research_only": True,
+            "baseline_reference": "iqa_baseline_v0",
+            "metrics": {"temperature": 0.96592},
+        },
+    )
+    app.state.bloodmnist_engine = BloodMnistOnnxEngine(
+        session_factory=lambda _: _MockRawLogitsOnnxSession(
+            [-1.0, 2.8, -0.5, 0.0, 0.3, -0.2, 0.4, -1.5]
+        )
+    )
+
+    png_bytes = _synthetic_png_bytes()
+    with client() as c:
+        analyze_resp = c.post(
+            "/api/v1/imaging/analyze",
+            files={"file": ("pg_cell.png", png_bytes, "image/png")},
+            data={"subject_ref": "SYNTHETIC_PG_ONNX", "run_bloodmnist": "true"},
+        )
+        assert analyze_resp.status_code == 200
+        run_id = analyze_resp.json()["run_id"]
+
+        detail_resp = c.get(f"/api/v1/runs/{run_id}")
+        assert detail_resp.status_code == 200
+        detail_json = detail_resp.json()["run"]
+        assert detail_json["summary"]["classification"]["predicted_class"] == "eosinophil"
+        assert detail_json["imaging_record"]["classification"]["status"] == "completed"
+        assert detail_json["imaging_record"]["classification"]["predicted_label"] == "Eosinophil"
+
+        del_resp = c.delete(f"/api/v1/runs/{run_id}")
+        assert del_resp.status_code == 200

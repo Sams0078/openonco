@@ -89,11 +89,15 @@ export function analyzeCbc(payload: CbcAnalyzeRequest): Promise<ApiResult<CbcAna
 export function analyzeImage(
   file: File,
   subjectRef?: string | null,
+  options?: { runBloodMnist?: boolean },
 ): Promise<ApiResult<ImagingAnalyzeResponse>> {
   const formData = new FormData();
   formData.append("file", file);
   if (subjectRef && subjectRef.trim() !== "") {
     formData.append("subject_ref", subjectRef.trim());
+  }
+  if (options?.runBloodMnist !== undefined) {
+    formData.append("run_bloodmnist", options.runBloodMnist ? "true" : "false");
   }
   return request<ImagingAnalyzeResponse>(
     "/imaging/analyze",

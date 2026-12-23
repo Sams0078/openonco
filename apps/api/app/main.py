@@ -12,6 +12,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.inference.vision_onnx import BloodMnistOnnxEngine
 from app.registry import ModelRegistry
 
 log = structlog.get_logger("main")
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app.state.bloodmnist_engine = BloodMnistOnnxEngine()
     register_exception_handlers(app)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(

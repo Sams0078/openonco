@@ -1,6 +1,6 @@
-"""Blood-smear vision IQA baseline endpoint with EXIF stripping and PostgreSQL persistence.
+"""Blood-smear vision IQA baseline + optional SHA-256 verified BloodMNIST ONNX inference endpoint.
 
-Raw image bytes are never logged or stored in PostgreSQL.
+Raw image bytes are never written to disk, logged, or stored in PostgreSQL.
 """
 
 import re
@@ -12,7 +12,7 @@ import structlog
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.deps import DbSessionDep, SettingsDep
+from app.api.deps import BloodMnistEngineDep, DbSessionDep, RegistryDep, SettingsDep
 from app.core.errors import AppError, request_id_of
 from app.db.models import AnalysisRun, ImagingRecord
 from app.engines.vision import (
@@ -20,9 +20,12 @@ from app.engines.vision import (
     VisionValidationError,
     analyze_image_bytes,
 )
+from app.inference.vision_onnx import BloodMnistInferenceResult
 from app.schemas.imaging import (
     ImagingAnalyzeResponse,
     ImagingBaselineInfoSchema,
+    ImagingClassificationSchema,
+    ImagingClassProbabilitySchema,
     ImagingDeviceReadinessSchema,
     ImagingIqaSchema,
     ImagingMetadataSchema,
@@ -61,8 +64,40 @@ def _validate_subject_ref(raw_ref: str | None) -> str | None:
     return cleaned
 
 
+def _to_classification_schema(res: BloodMnistInferenceResult) -> ImagingClassificationSchema:
+    return ImagingClassificationSchema(
+        status=res.status,
+        research_only=True,
+        disclaimer=res.disclaimer,
+        model_id=res.model_id,
+        model_key=res.model_key,
+        model_version=res.model_version,
+        artifact_sha256=res.artifact_sha256,
+        sha256_verified=res.sha256_verified,
+        execution_provider=res.execution_provider,
+        input_resolution_px=[res.input_resolution_px[0], res.input_resolution_px[1]],
+        temperature=res.temperature,
+        predicted_class=res.predicted_class,
+        predicted_label=res.predicted_label,
+        top_probability=res.top_probability,
+        probabilities=res.probabilities,
+        classes=[
+            ImagingClassProbabilitySchema(
+                class_key=item.class_key,
+                label=item.label,
+                probability=item.probability,
+            )
+            for item in res.classes
+        ],
+        unavailable_reason=res.unavailable_reason,
+        message=res.message,
+        ood_warning=res.ood_warning,
+    )
+
+
 def _build_persistence_payloads(
     output: VisionAnalysisOutput,
+    classification: ImagingClassificationSchema | None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     run_summary: dict[str, Any] = {
         "baseline_id": output.baseline_id,
@@ -74,6 +109,18 @@ def _build_persistence_payloads(
         "exif_stripped": output.exif_stripped,
         "selected_device": output.device_ready.selected_device,
     }
+    if classification is not None:
+        run_summary["classification"] = {
+            "status": classification.status,
+            "model_id": classification.model_id,
+            "model_version": classification.model_version,
+            "sha256_verified": classification.sha256_verified,
+            "predicted_class": classification.predicted_class,
+            "predicted_label": classification.predicted_label,
+            "top_probability": classification.top_probability,
+            "unavailable_reason": classification.unavailable_reason,
+        }
+
     iqa_json: dict[str, Any] = {
         "baseline_id": output.baseline_id,
         "quality_flag": output.iqa.quality_flag,
@@ -101,6 +148,10 @@ def _build_persistence_payloads(
             "cuda_available": output.device_ready.cuda_available,
         },
     }
+    if classification is not None:
+        # Structured prediction metadata ONLY — zero raw image bytes.
+        iqa_json["classification"] = classification.model_dump(mode="json")
+
     return run_summary, iqa_json
 
 
@@ -109,8 +160,11 @@ async def analyze_imaging_endpoint(
     request: Request,
     settings: SettingsDep,
     db: DbSessionDep,
+    registry: RegistryDep,
+    bloodmnist_engine: BloodMnistEngineDep,
     file: Annotated[UploadFile, File(...)],
     subject_ref: Annotated[str | None, Form()] = None,
+    run_bloodmnist: Annotated[bool, Form()] = False,
 ) -> ImagingAnalyzeResponse:
     req_id = request_id_of(request)
     clean_subject_ref = _validate_subject_ref(subject_ref)
@@ -131,9 +185,33 @@ async def analyze_imaging_endpoint(
     except VisionValidationError as exc:
         raise AppError(exc.status_code, exc.code, exc.message) from exc
 
+    warnings_list = list(output.warnings)
+    limitations_list = list(output.limitations)
+    classification_schema: ImagingClassificationSchema | None = None
+    classification_active = False
+
+    if run_bloodmnist:
+        cls_result = bloodmnist_engine.predict_single_cell(
+            output.clean_rgb,
+            registry=registry,
+            iqa_quality_flag=output.iqa.quality_flag,
+        )
+        classification_schema = _to_classification_schema(cls_result)
+        classification_active = cls_result.status == "completed"
+
+        if cls_result.status == "completed":
+            warnings_list.append(cls_result.ood_warning)
+            # Replace the baseline-only "no model active" note with verified manifest limitations.
+            limitations_list = [
+                *cls_result.model_limitations,
+                *output.limitations[1:],
+            ]
+        elif cls_result.status == "model_unavailable":
+            warnings_list.append(cls_result.message)
+
     run_uuid = uuid4()
     created_at = datetime.now(UTC)
-    run_summary, iqa_json = _build_persistence_payloads(output)
+    run_summary, iqa_json = _build_persistence_payloads(output, classification_schema)
 
     run_row = AnalysisRun(
         id=run_uuid,
@@ -178,6 +256,9 @@ async def analyze_imaging_endpoint(
         run_id=str(run_uuid),
         baseline_id=output.baseline_id,
         quality_flag=output.iqa.quality_flag,
+        classification_status=(
+            classification_schema.status if classification_schema is not None else "not_requested"
+        ),
         image_format=output.image_format,
         width_px=output.iqa.width_px,
         height_px=output.iqa.height_px,
@@ -189,7 +270,7 @@ async def analyze_imaging_endpoint(
         request_id=req_id,
         run_id=str(run_uuid),
         created_at=created_at.isoformat().replace("+00:00", "Z"),
-        baseline=ImagingBaselineInfoSchema(),
+        baseline=ImagingBaselineInfoSchema(classification_active=classification_active),
         result=ImagingResultPayloadSchema(
             metadata=ImagingMetadataSchema(
                 image_sha256=output.image_sha256,
@@ -225,7 +306,8 @@ async def analyze_imaging_endpoint(
                 selected_device=output.device_ready.selected_device,
                 cuda_available=output.device_ready.cuda_available,
             ),
+            classification=classification_schema,
         ),
-        warnings=list(output.warnings),
-        limitations=list(output.limitations),
+        warnings=warnings_list,
+        limitations=limitations_list,
     )

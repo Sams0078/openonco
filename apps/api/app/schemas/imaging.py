@@ -1,4 +1,4 @@
-"""Pydantic v2 response schemas for blood-smear vision IQA & preprocessing baseline."""
+"""Pydantic v2 response schemas for blood-smear vision IQA & optional BloodMNIST ONNX inference."""
 
 from typing import Literal
 
@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.engines.vision import IQA_BASELINE_ID, ImageFormat, QualityFlag
 from app.inference.base import DISCLAIMER
+from app.inference.vision_onnx import ClassificationStatus
 
 
 class ImagingBaselineInfoSchema(BaseModel):
@@ -13,7 +14,7 @@ class ImagingBaselineInfoSchema(BaseModel):
 
     baseline_id: Literal["iqa_baseline_v0"] = IQA_BASELINE_ID  # type: ignore[assignment]
     kind: Literal["deterministic_iqa_baseline"] = "deterministic_iqa_baseline"
-    classification_active: Literal[False] = False
+    classification_active: bool = False
 
 
 class ImagingMetadataSchema(BaseModel):
@@ -63,6 +64,40 @@ class ImagingDeviceReadinessSchema(BaseModel):
     cuda_available: bool
 
 
+class ImagingClassProbabilitySchema(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    class_key: str
+    label: str
+    probability: float
+
+
+class ImagingClassificationSchema(BaseModel):
+    """Optional SHA-256 verified single-cell BloodMNIST ONNX inference result (research-only)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    status: ClassificationStatus
+    research_only: Literal[True] = True
+    disclaimer: str = DISCLAIMER
+    model_id: str
+    model_key: str
+    model_version: str
+    artifact_sha256: str | None = None
+    sha256_verified: bool
+    execution_provider: str | None = None
+    input_resolution_px: list[int]
+    temperature: float | None = None
+    predicted_class: str | None = None
+    predicted_label: str | None = None
+    top_probability: float | None = None
+    probabilities: dict[str, float] | None = None
+    classes: list[ImagingClassProbabilitySchema] = Field(default_factory=list)
+    unavailable_reason: str | None = None
+    message: str
+    ood_warning: str
+
+
 class ImagingResultPayloadSchema(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -70,10 +105,11 @@ class ImagingResultPayloadSchema(BaseModel):
     iqa: ImagingIqaSchema
     preprocess: ImagingPreprocessSchema
     device_ready: ImagingDeviceReadinessSchema
+    classification: ImagingClassificationSchema | None = None
 
 
 class ImagingAnalyzeResponse(BaseModel):
-    """M3 vision IQA baseline response matching OpenOnco's PredictionEnvelope style."""
+    """Vision IQA baseline + optional BloodMNIST ONNX single-cell classification envelope."""
 
     model_config = ConfigDict(frozen=True)
 

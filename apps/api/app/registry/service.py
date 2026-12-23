@@ -1,6 +1,8 @@
 """Read-only model registry. Unverified manifests are never served (fail closed)."""
 
 import copy
+import hashlib
+import hmac
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +14,7 @@ from app.registry.manifest import (
     MAX_MANIFEST_BYTES,
     first_schema_error,
     load_validator,
+    resolve_under,
     verify_artifacts,
 )
 
@@ -23,6 +26,7 @@ class _Entry:
     manifest_file: str
     manifest: dict[str, Any] | None
     reason: str | None  # None means verified
+    claimed_model_id: str | None = None
 
 
 class ModelRegistry:
@@ -54,7 +58,12 @@ class ModelRegistry:
             if entry.reason is None and entry.manifest is not None:
                 counts[entry.manifest["model_id"]] = counts.get(entry.manifest["model_id"], 0) + 1
         entries = [
-            _Entry(e.manifest_file, None, "duplicate_model_id")
+            _Entry(
+                e.manifest_file,
+                None,
+                "duplicate_model_id",
+                claimed_model_id=str(e.manifest["model_id"]),
+            )
             if e.manifest is not None and e.reason is None and counts[e.manifest["model_id"]] > 1
             else e
             for e in entries
@@ -81,8 +90,9 @@ class ModelRegistry:
             log.warning("manifest_schema_invalid", manifest=name, at=schema_error)
             return _Entry(name, None, "schema_invalid")
 
+        claimed_id = str(data["model_id"])
         reason = verify_artifacts(data, self._artifacts_dir)
-        return _Entry(name, None if reason else data, reason)
+        return _Entry(name, None if reason else data, reason, claimed_model_id=claimed_id)
 
     # -- read-only API -----------------------------------------------------------------------
     @property
@@ -109,3 +119,60 @@ class ModelRegistry:
             if e.manifest is not None and e.manifest["model_id"] == model_id:
                 return copy.deepcopy(e.manifest)
         return None
+
+    def rejection_reason(self, model_id: str) -> str:
+        """Return safe reason code why `model_id` is unavailable (never leaks filesystem paths)."""
+        if self.get_model(model_id) is not None:
+            return ""
+        for e in self._entries:
+            if e.claimed_model_id == model_id and e.reason is not None:
+                return e.reason
+        return "model_not_registered"
+
+    def verify_model_current(
+        self, model_id: str
+    ) -> tuple[dict[str, Any], None] | tuple[None, str]:
+        """Re-verify on-disk SHA-256 checksum for an already registered model (fail-closed)."""
+        manifest = self.get_model(model_id)
+        if manifest is None:
+            return None, self.rejection_reason(model_id)
+        reason = verify_artifacts(manifest, self._artifacts_dir)
+        if reason is not None:
+            log.warning("artifact_runtime_verification_failed", model_id=model_id, reason=reason)
+            return None, reason
+        return manifest, None
+
+    def load_verified_artifact_bytes(
+        self, model_id: str
+    ) -> tuple[dict[str, Any], bytes] | tuple[None, str]:
+        """Read artifact bytes and verify SHA-256 on the exact in-memory buffer (zero TOCTOU)."""
+        manifest = self.get_model(model_id)
+        if manifest is None:
+            return None, self.rejection_reason(model_id)
+
+        artifact = resolve_under(self._artifacts_dir, str(manifest["artifact_path"]))
+        if artifact is None:
+            return None, "artifact_path_rejected"
+        if not artifact.is_file():
+            return None, "artifact_missing"
+
+        try:
+            raw_bytes = artifact.read_bytes()
+        except OSError:
+            return None, "artifact_missing"
+
+        expected_hex = str(manifest["artifact_sha256"]).lower()
+        actual_hex = hashlib.sha256(raw_bytes).hexdigest()
+        if not hmac.compare_digest(actual_hex, expected_hex):
+            log.warning(
+                "artifact_runtime_checksum_mismatch",
+                model_id=model_id,
+            )
+            return None, "artifact_checksum_mismatch"
+
+        if manifest.get("preprocessor_path") is not None:
+            prep_reason = verify_artifacts(manifest, self._artifacts_dir)
+            if prep_reason is not None:
+                return None, prep_reason
+
+        return manifest, raw_bytes

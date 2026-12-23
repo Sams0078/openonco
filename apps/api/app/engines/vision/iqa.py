@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 import numpy as np
+from PIL import Image
 
 from app.engines.vision.preprocess import (
     PreprocessedImage,
@@ -60,6 +61,7 @@ class IqaMetrics:
 @dataclass(frozen=True)
 class VisionAnalysisOutput:
     baseline_id: str
+    clean_rgb: Image.Image
     image_sha256: str
     image_format: ImageFormat
     source_mode: str
@@ -254,6 +256,7 @@ def analyze_image_bytes(
 
     return VisionAnalysisOutput(
         baseline_id=IQA_BASELINE_ID,
+        clean_rgb=preprocessed.clean_rgb,
         image_sha256=preprocessed.image_sha256,
         image_format=preprocessed.image_format,
         source_mode=preprocessed.source_mode,

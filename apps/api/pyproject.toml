@@ -21,6 +21,7 @@ dependencies = [
     "joblib",
     "pillow",
     "opencv-python-headless",
+    "onnxruntime",
     "torch",
     "torchvision",
 ]
@@ -78,8 +79,8 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
-# jsonschema ships no type information and no stub package is installed.
-module = ["jsonschema", "jsonschema.*"]
+# jsonschema and onnxruntime ship without complete PEP 561 type stubs.
+module = ["jsonschema", "jsonschema.*", "onnxruntime", "onnxruntime.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

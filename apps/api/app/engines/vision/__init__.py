@@ -3,6 +3,18 @@
 Must never import `app.db`, `sqlalchemy`, or `research`.
 """
 
+from app.engines.vision.bloodmnist_onnx import (
+    BLOODMNIST_CLASSES,
+    BLOODMNIST_DEFAULT_TEMPERATURE,
+    BLOODMNIST_DEFAULT_VERSION,
+    BLOODMNIST_INPUT_SIZE_PX,
+    BLOODMNIST_MODEL_ID,
+    BLOODMNIST_MODEL_KEY,
+    BLOODMNIST_NUM_CLASSES,
+    BLOODMNIST_SINGLE_CELL_OOD_WARNING,
+    calibrated_softmax,
+    prepare_bloodmnist_input,
+)
 from app.engines.vision.iqa import (
     IQA_BASELINE_ID,
     DeviceReadiness,
@@ -31,6 +43,14 @@ from app.engines.vision.validation import (
 
 __all__ = [
     "ALLOWED_FORMATS",
+    "BLOODMNIST_CLASSES",
+    "BLOODMNIST_DEFAULT_TEMPERATURE",
+    "BLOODMNIST_DEFAULT_VERSION",
+    "BLOODMNIST_INPUT_SIZE_PX",
+    "BLOODMNIST_MODEL_ID",
+    "BLOODMNIST_MODEL_KEY",
+    "BLOODMNIST_NUM_CLASSES",
+    "BLOODMNIST_SINGLE_CELL_OOD_WARNING",
     "DeviceReadiness",
     "IQA_BASELINE_ID",
     "ImageFormat",
@@ -45,8 +65,10 @@ __all__ = [
     "VisionValidationError",
     "analyze_image_bytes",
     "assess_image_quality",
+    "calibrated_softmax",
     "check_device_readiness",
     "detect_magic_format",
+    "prepare_bloodmnist_input",
     "preprocess_and_strip_exif",
     "validate_image_bytes",
 ]

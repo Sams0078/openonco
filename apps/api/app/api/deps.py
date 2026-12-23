@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.session import get_db, ping_db
+from app.inference.vision_onnx import BloodMnistOnnxEngine
 from app.registry import ModelRegistry
 
 
@@ -21,7 +22,12 @@ def get_db_ping() -> Callable[[], bool]:
     return ping_db
 
 
+def get_bloodmnist_engine(request: Request) -> BloodMnistOnnxEngine:
+    return cast(BloodMnistOnnxEngine, request.app.state.bloodmnist_engine)
+
+
 RegistryDep = Annotated[ModelRegistry, Depends(get_registry)]
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 DbPingDep = Annotated[Callable[[], bool], Depends(get_db_ping)]
 DbSessionDep = Annotated[Session, Depends(get_db)]
+BloodMnistEngineDep = Annotated[BloodMnistOnnxEngine, Depends(get_bloodmnist_engine)]
