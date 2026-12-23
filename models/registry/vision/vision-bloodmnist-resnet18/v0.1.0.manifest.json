@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "vision-bloodmnist-resnet18-v0.1.0",
+  "model_key": "vision-bloodmnist-resnet18",
+  "engine": "vision",
+  "version": "0.1.0",
+  "status": "experimental",
+  "artifact_path": "vision/vision-bloodmnist-resnet18/v0.1.0/model.onnx",
+  "artifact_sha256": "c1a414bad69f26582aa4ddc5ccb53730570bc065bf970dfd9bedcc286c75a115",
+  "framework": "torch==2.11.0+cu128 (onnx==1.24.0)",
+  "dataset_reference": {
+    "name": "BloodMNIST (MedMNIST v2 / Acevedo et al. 2020)",
+    "source_url": "https://zenodo.org/records/10519652/files/bloodmnist_64.npz",
+    "license": "CC BY 4.0",
+    "license_verified": true,
+    "split_id": "medmnist-v2-official-64px-to-64px",
+    "dataset_sha256": "4865e31d7fc4142e6f9a49c52b407b512dbe202e4ab7dd3915f824988e6cb0e6"
+  },
+  "training_configuration": {
+    "config_path": "research/bloodmnist/runs/resnet18_64_s42/train_config.json",
+    "config_sha256": "3a3022d91801944ae4ab9a4bf1fda5c1005d3800899f6394accb3655f182c599",
+    "seed": 42,
+    "git_commit_sha": "01ff63cb38693f9e326d2378ae23db3155905913"
+  },
+  "evaluation_metrics": {
+    "research_only": true,
+    "baseline_reference": "uniform_random_8class (expected macro_f1=0.125) / iqa_baseline_v0",
+    "report_path": "research/bloodmnist/runs/resnet18_64_s42/metrics.json",
+    "metrics": {
+      "test_accuracy": 0.985677,
+      "test_macro_f1": 0.986275,
+      "test_weighted_f1": 0.985685,
+      "test_macro_auroc_ovr": 0.999241,
+      "val_macro_f1_best": 0.989433,
+      "temperature": 0.96592,
+      "test_ece_raw": 0.00384,
+      "test_ece_calibrated": 0.004515
+    },
+    "split_counts": {
+      "train": 11959,
+      "val": 1712,
+      "test": 3421
+    },
+    "per_class_f1": {
+      "basophil": 0.989733,
+      "eosinophil": 0.997598,
+      "erythroblast": 0.991922,
+      "ig": 0.966466,
+      "lymphocyte": 0.987755,
+      "monocyte": 0.977072,
+      "neutrophil": 0.979653,
+      "platelet": 1.0
+    }
+  },
+  "intended_use": "Research-only benchmark classification of 8 normal peripheral blood cell classes on MedMNIST BloodMNIST crops; strictly prohibited for clinical diagnosis or triage.",
+  "limitations": [
+    "Research-only benchmark classifier trained on MedMNIST BloodMNIST (8 normal peripheral blood cell classes); NOT a cancer-vs-healthy or leukemia/lymphoma/myeloma model.",
+    "Single-institution microscopy cohort (Hospital Clinic of Barcelona, Acevedo et al. 2020); performance degrades under external stain protocols, illuminations, and magnifications.",
+    "Operates on pre-cropped single-cell images only and cannot evaluate full peripheral blood smears, overlapping cells, or blast morphology."
+  ],
+  "created_at": "2026-12-23T18:22:09.956175Z",
+  "model_card_path": "research/bloodmnist/MODEL_CARD.md",
+  "notes": "Exported single-file ONNX (64x64 RGB [0,1] input -> 8 temperature-calibrated logits, T=0.96592)."
+}

@@ -1,0 +1,76 @@
+[project]
+name = "openonco-research"
+version = "0.1.0"
+description = "OpenOnco offline reproducible PyTorch training, calibration, and export workspace"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch",
+    "torchvision",
+    "medmnist",
+    "numpy",
+    "pillow",
+    "scikit-learn",
+    "jsonschema",
+    "pyyaml",
+    "onnx",
+    "onnxscript",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+    "mypy",
+    "bandit",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["bloodmnist"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[[tool.mypy.overrides]]
+module = [
+    "medmnist",
+    "medmnist.*",
+    "onnx",
+    "onnx.*",
+    "onnxscript",
+    "onnxscript.*",
+    "jsonschema",
+    "jsonschema.*",
+    "sklearn",
+    "sklearn.*",
+    "torchvision",
+    "torchvision.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["bloodmnist/tests"]
+pythonpath = ["."]

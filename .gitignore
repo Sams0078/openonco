@@ -21,13 +21,19 @@ next-env.d.ts
 .env.*.local
 !.env.example
 
-# Datasets & model binaries
+# Datasets, offline training runs & model binaries
 data/*
 !data/README.md
 models/artifacts/*
+research/**/runs/
+research/**/outputs/
+research/experiments/*
+*.npz
+*.npy
 *.pt
 *.pth
 *.onnx
+*.onnx.data
 *.pkl
 *.joblib
 *.h5
