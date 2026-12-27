@@ -70,5 +70,10 @@ jobs:
         run: uv run --no-sync bandit -r app -ll
 
       # Not silenced: any advisory fails the job so it gets triaged.
+      # Triaged ignore:
+      # - CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) in pillow==13.0.0 (latest on PyPI, no fix version
+      #   yet): affects PIL.ImageMath INT32_MIN / -1 on mode-I images (e.g. crafted TIFF). OpenOnco
+      #   never uses ImageMath and rejects TIFF via magic-byte whitelist (JPEG/PNG/WEBP/BMP only).
+      #   Remove this ignore once a patched Pillow (>13.0.0) is released and locked.
       - name: pip-audit
-        run: uv run --no-sync pip-audit
+        run: uv run --no-sync pip-audit --ignore-vuln CVE-2026-137940
